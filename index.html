@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070E16">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>アジング 消去法</title>
+<style>
+:root{
+  --ink:#070E16;
+  --panel:#101B26;
+  --panel2:#16242F;
+  --line:#22343F;
+  --text:#E7EEF4;
+  --muted:#7E93A6;
+  --lamp:#FFB23F;
+  --lamp-ink:#221503;
+  --tide:#2FD3C4;
+  --danger:#FF6B6B;
+  --r:12px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--ink);
+  color:var(--text);
+  font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;
+  font-feature-settings:"palt" 1;
+  line-height:1.55;
+  padding-bottom:96px;
+  -webkit-text-size-adjust:100%;
+}
+header{
+  position:sticky;top:0;z-index:20;
+  background:linear-gradient(180deg,rgba(7,14,22,.98) 60%,rgba(7,14,22,.75));
+  padding:14px 16px 10px;
+  display:flex;align-items:baseline;gap:10px;
+  border-bottom:1px solid var(--line);
+}
+header h1{font-size:17px;margin:0;letter-spacing:.04em;font-weight:800}
+header .sub{font-size:11px;color:var(--muted);letter-spacing:.08em}
+header button{
+  margin-left:auto;background:none;border:1px solid var(--line);color:var(--muted);
+  border-radius:999px;padding:6px 12px;font-size:12px;font-family:inherit;
+}
+main{padding:8px 16px 0;max-width:640px;margin:0 auto}
+section{padding:18px 0;border-bottom:1px solid rgba(34,52,63,.7)}
+.eyebrow{
+  font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
+  color:var(--tide);letter-spacing:.18em;display:block;margin-bottom:6px;
+}
+h2{font-size:16px;margin:0 0 2px;font-weight:700}
+.hint{font-size:11.5px;color:var(--muted);margin:0 0 10px}
+.grp-label{font-size:12px;color:var(--muted);margin:12px 0 6px;letter-spacing:.06em}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{
+  appearance:none;font-family:inherit;font-size:14px;font-weight:600;
+  min-height:46px;padding:10px 15px;border-radius:var(--r);
+  background:var(--panel);color:var(--text);border:1px solid var(--line);
+  flex:0 0 auto;transition:background .12s,border-color .12s,color .12s;
+}
+.chip.w{min-width:72px;text-align:center;font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{background:var(--lamp);color:var(--lamp-ink);border-color:var(--lamp)}
+.chip.neg[aria-pressed="true"]{background:#3A2226;border-color:var(--danger);color:#FFD5D5}
+.chip:focus-visible{outline:2px solid var(--tide);outline-offset:2px}
+.locked{opacity:.35;pointer-events:none}
+.weightbox{display:none}
+.weightbox.on{display:block}
+#weightEmpty{font-size:12.5px;color:var(--muted)}
+
+#bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(7,14,22,.6),rgba(7,14,22,.99) 40%);
+}
+#go{
+  width:100%;max-width:608px;margin:0 auto;display:block;
+  font-family:inherit;font-size:16px;font-weight:800;letter-spacing:.06em;
+  min-height:54px;border-radius:14px;border:none;
+  background:var(--tide);color:#04231F;
+}
+#go:active{transform:translateY(1px)}
+
+#out{padding:6px 0 24px;max-width:640px;margin:0 auto}
+.card{
+  background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--tide);
+  border-radius:var(--r);padding:14px 15px;margin:10px 0;
+}
+.card .rank{
+  font:700 11px/1 ui-monospace,monospace;color:var(--tide);letter-spacing:.16em;
+}
+.card h3{margin:6px 0 4px;font-size:17px;font-weight:800;line-height:1.4}
+.card p{margin:0;font-size:13.5px;color:#BFCEDA}
+.card .tags{margin-top:9px;display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:11px;padding:4px 8px;border-radius:6px;background:var(--panel2);color:var(--muted)}
+.tag.key{background:#3A2A10;color:var(--lamp)}
+.note{font-size:11.5px;color:var(--muted);padding:2px 2px 0}
+.empty{font-size:13px;color:var(--muted);padding:8px 2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>アジング 消去法</h1>
+  <span class="sub">未試行の打開策</span>
+  <button type="button" id="reset">リセット</button>
+</header>
+
+<main>
+  <section>
+    <span class="eyebrow">STEP 01</span>
+    <h2>リグ</h2>
+    <p class="hint">今使っているもの／試したもの・複数可</p>
+    <div class="chips" data-key="rig">
+      <button class="chip" data-v="jighead">ジグ単</button>
+      <button class="chip" data-v="split">スプリット</button>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">STEP 02</span>
+    <h2>試した重さ</h2>
+    <p class="hint">複数可・リグを選ぶと表示されます</p>
+    <div class="weightbox" id="wJig">
+      <div class="grp-label">ジグ単</div>
+      <div class="chips" data-key="wJig"></div>
+    </div>
+    <div class="weightbox" id="wSpl">
+      <div class="grp-label">スプリット</div>
+      <div class="chips" data-key="wSpl"></div>
+    </div>
+    <p id="weightEmpty">STEP 01でリグを選んでください</p>
+  </section>
+
+  <section>
+    <span class="eyebrow">STEP 03</span>
+    <h2>アタリ</h2>
+    <p class="hint">1つ選択</p>
+    <div class="chips" data-key="bite" data-single="1">
+      <button class="chip" data-v="none">全くない</button>
+      <button class="chip" data-v="short">あるが乗らない</button>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">STEP 04</span>
+    <h2>探ったタナ</h2>
+    <p class="hint">複数可</p>
+    <div class="chips" data-key="depth">
+      <button class="chip" data-v="surface">表層</button>
+      <button class="chip" data-v="mid">中層</button>
+      <button class="chip" data-v="bottom">ボトム</button>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">STEP 05</span>
+    <h2>試したアクション</h2>
+    <p class="hint">複数可</p>
+    <div class="chips" data-key="act">
+      <button class="chip" data-v="chon">チョンチョン＆フォール</button>
+      <button class="chip" data-v="tada">ただ巻き</button>
+      <button class="chip" data-v="drift">ドリフト</button>
+      <button class="chip" data-v="stay">ステイ</button>
+      <button class="chip" data-v="lift">リフト＆フォール</button>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">STEP 06</span>
+    <h2>試したワーム</h2>
+    <p class="hint">サイズ・カラーとも複数可</p>
+    <div class="grp-label">サイズ</div>
+    <div class="chips" data-key="size">
+      <button class="chip" data-v="big">2インチ以上</button>
+      <button class="chip" data-v="mid">1.5〜1.8インチ</button>
+      <button class="chip" data-v="small">1.3インチ以下</button>
+    </div>
+    <div class="grp-label">カラー</div>
+    <div class="chips" data-key="color">
+      <button class="chip" data-v="clear">クリア系</button>
+      <button class="chip" data-v="chart">チャート・ピンク系</button>
+      <button class="chip" data-v="glow">グロー系</button>
+      <button class="chip" data-v="dot">点発光・赤ラメ系</button>
+      <button class="chip" data-v="dark">ダーク系</button>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">STEP 07</span>
+    <h2>環境・時間帯</h2>
+    <p class="hint">当てはまるもの・複数可</p>
+    <div class="chips" data-key="env">
+      <button class="chip" data-v="wind">向かい風・横風が強い</button>
+      <button class="chip" data-v="ami">アミパターン疑い</button>
+      <button class="chip" data-v="yuu">夕マズメ</button>
+      <button class="chip" data-v="rise">ライズあり</button>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">STEP 08</span>
+    <h2>やってダメだったこと</h2>
+    <p class="hint">選ぶと提案から除外されます</p>
+    <div class="chips" data-key="ng">
+      <button class="chip neg" data-v="lighter">重さを軽くした</button>
+      <button class="chip neg" data-v="heavier">重さを重くした</button>
+      <button class="chip neg" data-v="sizedown">ワームサイズを下げた</button>
+      <button class="chip neg" data-v="colorchange">ワームカラーを変えた</button>
+    </div>
+  </section>
+
+  <div id="out"></div>
+</main>
+
+<div id="bar"><button id="go" type="button">打開策を出す</button></div>
+
+<script>
+"use strict";
+
+/* ---------- 状態 ---------- */
+const S = {rig:new Set(),wJig:new Set(),wSpl:new Set(),bite:null,
+  depth:new Set(),act:new Set(),size:new Set(),color:new Set(),env:new Set(),ng:new Set()};
+
+/* ---------- 重さボタン生成 ---------- */
+const JW=[0.5,1.0,1.5,2.0,2.5,3.0];
+const SW=[0.5,1.0,1.5,2.0,2.5,3.0,3.5,4.0,4.5,5.0];
+function buildW(sel,arr){
+  document.querySelector(sel).innerHTML =
+    arr.map(w=>`<button class="chip w" data-v="${w}">${w.toFixed(1)}g</button>`).join("");
+}
+buildW('[data-key="wJig"]',JW);
+buildW('[data-key="wSpl"]',SW);
+
+/* ---------- タップ処理 ---------- */
+document.querySelectorAll(".chips").forEach(box=>{
+  const key=box.dataset.key, single=box.dataset.single;
+  box.querySelectorAll(".chip").forEach(b=>{
+    b.setAttribute("aria-pressed","false");
+    b.addEventListener("click",()=>{
+      const v=b.dataset.v;
+      if(single){
+        const on=S[key]===v; S[key]=on?null:v;
+        box.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed","false"));
+        if(!on)b.setAttribute("aria-pressed","true");
+      }else{
+        const set=S[key], val=(key==="wJig"||key==="wSpl")?parseFloat(v):v;
+        if(set.has(val)){set.delete(val);b.setAttribute("aria-pressed","false");}
+        else{set.add(val);b.setAttribute("aria-pressed","true");}
+      }
+      if(key==="rig")syncWeight();
+      if(document.getElementById("out").dataset.done)render();
+    });
+  });
+});
+function syncWeight(){
+  const j=S.rig.has("jighead"), s=S.rig.has("split");
+  document.getElementById("wJig").classList.toggle("on",j);
+  document.getElementById("wSpl").classList.toggle("on",s);
+  document.getElementById("weightEmpty").style.display=(j||s)?"none":"block";
+  if(!j)S.wJig.clear();
+  if(!s)S.wSpl.clear();
+  document.querySelectorAll('[data-key="wJig"] .chip,[data-key="wSpl"] .chip')
+    .forEach(b=>{const k=b.parentElement.dataset.key; if(!S[k].has(parseFloat(b.dataset.v)))b.setAttribute("aria-pressed","false");});
+}
+
+document.getElementById("reset").addEventListener("click",()=>{
+  for(const k in S){ S[k] = (S[k] instanceof Set)? new Set() : null; }
+  document.querySelectorAll(".chip").forEach(b=>b.setAttribute("aria-pressed","false"));
+  syncWeight();
+  const o=document.getElementById("out"); o.innerHTML=""; delete o.dataset.done;
+  window.scrollTo({top:0,behavior:"smooth"});
+});
+
+/* ---------- 判定ロジック ---------- */
+const allW=()=>[...S.wJig,...S.wSpl];
+const minW=()=>allW().length?Math.min(...allW()):null;
+const maxW=()=>allW().length?Math.max(...allW()):null;
+const ng=k=>S.ng.has(k);
+const noBite=()=>S.bite==="none";
+const shortBite=()=>S.bite==="short";
+
+/* cat＝カテゴリ。同カテゴリは1件だけ採用して提案の重複を防ぐ */
+const RULES=[
+  /* ── 必修ノウハウ ── */
+  {id:"foot",cat:"spot",score:()=>(S.env.has("wind")||noBite())?100:(S.bite===null?0:40),
+   title:"足元をジグ単で探る",
+   why:"石畳の付け根・堤防際。沖に投げず、真下を落として止める。風が強い日ほど足元しか出ないことがある。",
+   tags:["ジグ単","足元","風対策"],key:true},
+
+  {id:"drift",cat:"drift",score:()=>(S.env.has("ami")||S.color.has("dot"))?95:(S.act.has("drift")?0:45),
+   title:"軽量リグを潮上に投げてテンションフォール",
+   why:"竿先は動かさない。糸を張ったまま潮に乗せて流す。アミを食っているアジは動かすほど食わない。",
+   tags:["ドリフト","アミパターン","0.5〜1.0g"],key:true,
+   block:()=>S.act.has("drift")&&S.env.has("ami")===false&&!S.color.has("dot")},
+
+  {id:"rise",cat:"depth",
+   score:()=>{ if(!S.env.has("rise"))return 0;
+     const done=S.depth.has("surface")&&S.act.has("tada")&&[...S.wJig].some(w=>w>=1.8);
+     return done?42:93; },
+   title:"表層を2gジグ単のただ巻きで通す",
+   why:"ライズが出ている時は軽くせず重めで。2g前後を速めに沈ませず、一定速度で水面直下を引き切る。実績パターン。",
+   tags:["表層","2.0g","ただ巻き"],key:true},
+
+  {id:"yuu",cat:"depth",score:()=>S.env.has("yuu")?90:0,
+   title:"ボトム付近でしっかりアクションを入れる",
+   why:"底を取り直しながら、強めのチョンチョンやリフト＆フォールでアピール。夕マズメは動かして気づかせる。",
+   tags:["ボトム","強アクション","夕マズメ"],key:true},
+
+  /* ── タナ ── */
+  {id:"d-bottom",cat:"depth",score:()=>S.depth.has("bottom")?0:70,
+   title:"ボトムを取り直して底べったりを探る",
+   why:"着底を数えてから、底から30cm以内をゆっくり。中層で反応がない日は沈んでいることが多い。",
+   tags:["ボトム","未試行"]},
+  {id:"d-mid",cat:"depth",score:()=>S.depth.has("mid")?0:58,
+   title:"中層をカウントダウンで刻む",
+   why:"着水から5・10・15と数え、反応の出た秒数を覚えてそのレンジだけを通す。",
+   tags:["中層","未試行"]},
+  {id:"d-surf",cat:"depth",score:()=>S.depth.has("surface")?0:50,
+   title:"表層を漂わせて通す",
+   why:"着水後すぐ、ほぼ巻かずに流す。明暗の境目の表層だけ出ることがある。",
+   tags:["表層","未試行"]},
+
+  /* ── アクション ── */
+  {id:"a-stay",cat:"act",score:()=>S.act.has("stay")?0:(noBite()?68:60),
+   title:"ステイ（放置）を5〜10秒入れる",
+   why:"フォール後にそのまま止める。動きを完全に消した瞬間に食ってくることがある。",
+   tags:["ステイ","未試行"]},
+  {id:"a-lift",cat:"act",score:()=>S.act.has("lift")?0:58,
+   title:"リフト＆フォールで縦に誘う",
+   why:"大きく持ち上げてからテンションを保って落とす。落ちる間に食わせる。",
+   tags:["リフト＆フォール","未試行"]},
+  {id:"a-tada",cat:"act",score:()=>S.act.has("tada")?0:54,
+   title:"デッドスローのただ巻き",
+   why:"ハンドル1秒1回転以下。一定速度で同じレンジを通し続ける。",
+   tags:["ただ巻き","未試行"]},
+  {id:"a-chon",cat:"act",score:()=>S.act.has("chon")?0:50,
+   title:"チョンチョン＆フォールで気づかせる",
+   why:"2回入れて止める、を繰り返す。止めた直後に集中。",
+   tags:["チョンチョン","未試行"]},
+
+  /* ── 重さ ── */
+  {id:"w-light",cat:"weight",
+   score:()=>{ if(ng("lighter"))return 0; const m=minW(); if(m===null)return 0;
+     if(shortBite()&&m>0.6)return 76; return m>1.0?66:0; },
+   title:"さらに軽くしてフォールを遅くする",
+   why:"落ちる速度を落とすほど食う間が長くなる。0.6g前後まで下げて、風があればラインを水面につけて対応。",
+   tags:["軽量化","フォール調整"]},
+  {id:"w-heavy",cat:"weight",
+   score:()=>{ if(ng("heavier"))return 0; const m=maxW(); if(m===null)return 0;
+     return (m<2.0&&(noBite()||!S.depth.has("bottom")))?62:0; },
+   title:"重くして底まで一気に入れる",
+   why:"軽いリグでは届いていないレンジがある。潮が速い・深い場所ほど重さで先に底を取る。",
+   tags:["重量アップ","レンジ到達"]},
+
+  /* ── リグ ── */
+  {id:"r-split",cat:"rig",score:()=>S.rig.has("split")?0:(S.env.has("wind")?64:56),
+   title:"スプリットに替えて沖を探る",
+   why:"シンカーを離して付ける分、飛距離が出て風にも強い。ワームはゆっくり漂ったまま届く。",
+   tags:["スプリット","飛距離"]},
+  {id:"r-jig",cat:"rig",score:()=>S.rig.has("jighead")?0:54,
+   title:"ジグ単に戻して近距離を丁寧に",
+   why:"手前の明暗・岸際を、軽いジグヘッド1つで抜けなく通す。",
+   tags:["ジグ単","近距離"]},
+
+  /* ── ワーム ── */
+  {id:"m-size",cat:"worm",
+   score:()=>{ if(ng("sizedown")||S.size.has("small"))return 0; return shortBite()?78:60; },
+   title:"1.3インチ以下までサイズを落とす",
+   why:"吸い込みきれずに弾いている可能性が高い。小さくすると一発で入る。テールを切って短くしてもいい。",
+   tags:["サイズダウン","ショートバイト対策"]},
+  {id:"m-clear",cat:"worm",
+   score:()=>{ if(ng("colorchange")||S.color.has("clear"))return 0; return shortBite()?58:52; },
+   title:"クリア系に替えて違和感を消す",
+   why:"常夜灯まわりで見切られている時ほど、透けるカラーが効く。",
+   tags:["クリア系","カラー"]},
+  {id:"m-glow",cat:"worm",
+   score:()=>{ if(ng("colorchange")||S.color.has("glow"))return 0; return noBite()?56:48; },
+   title:"グロー系で位置を知らせる",
+   why:"暗い場所・濁りが入った時に見つけてもらう。光らせすぎたら20秒だけ当てる程度に。",
+   tags:["グロー系","カラー"]},
+  {id:"m-dot",cat:"worm",
+   score:()=>{ if(ng("colorchange")||S.color.has("dot"))return 0; return S.env.has("ami")?60:46; },
+   title:"点発光・赤ラメ系を入れる",
+   why:"アミを食っている時の定番。小さな発光点だけを見せる。",
+   tags:["点発光","カラー"]},
+
+  /* ── 予備 ── */
+  {id:"cast",cat:"cast",
+   score:()=>{ const broad=S.depth.size>=2&&S.act.size>=2;
+     if(noBite())return broad?80:68;
+     return broad?50:36; },
+   title:"投入地点を左右にずらして扇状に探る",
+   why:"レンジもアクションも変えず、キャスト方向だけ30度ずつずらす。正面が無反応でも斜めや潮目で急に出ることがある。",
+   tags:["キャスト方向","扇状に探る"]},
+
+  {id:"x-hook",cat:"tackle",score:()=>shortBite()?64:34,
+   title:"フックを1サイズ小さくする",
+   why:"ワームだけ替えても乗らない時は針。軸の細い小さめに替えて口に入る量を増やす。",
+   tags:["フック","乗らない対策"]},
+  {id:"x-move",cat:"spot",score:()=>28,
+   title:"20m移動して明暗の境を撃ち直す",
+   why:"同じ立ち位置で30分出なければ場所。常夜灯の明暗、潮の当たる角を順に。",
+   tags:["ランガン","立ち位置"]}
+];
+
+const NGLABEL={lighter:"重さを軽くした",heavier:"重さを重くした",
+  sizedown:"ワームサイズを下げた",colorchange:"ワームカラーを変えた"};
+
+function pick(){
+  const scored=RULES.map(r=>({r,s:(r.block&&r.block())?0:r.score()}))
+    .filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
+  const out=[],used=new Set();
+  for(const x of scored){
+    if(used.has(x.r.cat))continue;
+    used.add(x.r.cat); out.push(x.r);
+    if(out.length===3)break;
+  }
+  if(out.length<3){
+    for(const x of scored){ if(out.length===3)break; if(!out.includes(x.r))out.push(x.r); }
+  }
+  return out;
+}
+
+function render(){
+  const out=document.getElementById("out");
+  out.dataset.done="1";
+  const list=pick();
+  if(!list.length){ out.innerHTML='<p class="empty">STEP 01〜08をいくつか選んでください。</p>'; return; }
+  const rank=["1 いま最優先","2 次の一手","3 それでもダメなら"];
+  let html=list.map((r,i)=>`
+    <div class="card">
+      <div class="rank">${rank[i]}</div>
+      <h3>${r.title}</h3>
+      <p>${r.why}</p>
+      <div class="tags">${r.tags.map(t=>`<span class="tag${r.key?" key":""}">${t}</span>`).join("")}</div>
+    </div>`).join("");
+  if(S.ng.size)html+=`<p class="note">除外中：${[...S.ng].map(k=>NGLABEL[k]).join("・")}</p>`;
+  out.innerHTML=html;
+}
+
+document.getElementById("go").addEventListener("click",()=>{
+  render();
+  document.getElementById("out").scrollIntoView({behavior:"smooth",block:"start"});
+});
+syncWeight();
+
+/* オフライン対応（サービスワーカー登録） */
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>{
+    navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
